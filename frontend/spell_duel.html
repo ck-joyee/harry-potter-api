@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚡ Spell Duel</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #07071a; color: #e8e0d0; font-family: Georgia, serif; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+
+canvas { position: fixed; top: 0; left: 0; z-index: 0; pointer-events: none; }
+.game-wrap { position: relative; z-index: 1; width: 100%; max-width: 560px; padding: 2rem; text-align: center; }
+
+/* SCREENS */
+.screen { display: none; }
+.screen.active { display: block; animation: fadeIn 0.4s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* START */
+.game-title { font-size: 3rem; color: #f0c040; text-shadow: 0 0 30px rgba(240,192,64,0.5); margin-bottom: 0.5rem; }
+.game-subtitle { color: #7a6e60; font-size: 1rem; margin-bottom: 2.5rem; line-height: 1.6; }
+.difficulty-btns { display: flex; gap: 1rem; justify-content: center; margin-bottom: 2rem; flex-wrap: wrap; }
+.diff-btn { background: transparent; border: 1px solid rgba(240,192,64,0.4); color: #f0c040; padding: 0.6rem 1.4rem; border-radius: 25px; cursor: pointer; font-family: Georgia, serif; transition: all 0.2s; }
+.diff-btn:hover, .diff-btn.selected { background: #f0c040; color: #07071a; font-weight: bold; }
+.start-btn { background: #f0c040; color: #07071a; border: none; padding: 1rem 3rem; border-radius: 30px; font-size: 1.1rem; font-family: Georgia, serif; cursor: pointer; font-weight: bold; transition: transform 0.15s; display: block; margin: 0 auto; }
+.start-btn:hover { transform: scale(1.05); }
+
+/* GAME */
+.hud { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+.score-box, .streak-box { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 0.5rem 1rem; }
+.score-box label, .streak-box label { font-size: 0.7rem; color: #7a6e60; display: block; text-transform: uppercase; letter-spacing: 1px; }
+.score-box span, .streak-box span { font-size: 1.3rem; color: #f0c040; font-weight: bold; }
+
+.timer-wrap { position: relative; width: 80px; height: 80px; margin: 0 auto; }
+.timer-svg { transform: rotate(-90deg); }
+.timer-bg { fill: none; stroke: rgba(255,255,255,0.08); stroke-width: 5; }
+.timer-fill { fill: none; stroke: #f0c040; stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset 0.1s linear, stroke 0.3s; }
+.timer-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 1.3rem; color: #f0c040; font-weight: bold; }
+
+.round-badge { font-size: 0.75rem; color: #7a6e60; margin-bottom: 1rem; letter-spacing: 1px; text-transform: uppercase; }
+
+.spell-effect-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(240,192,64,0.2); border-radius: 14px; padding: 1.75rem; margin-bottom: 1.5rem; min-height: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.effect-label { font-size: 0.75rem; color: #7a6e60; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 0.75rem; }
+.effect-text { font-size: 1.3rem; color: #e8e0d0; line-height: 1.5; }
+.hint-text { font-size: 0.8rem; color: #7a6e60; margin-top: 0.5rem; font-style: italic; }
+
+.input-wrap { position: relative; margin-bottom: 1rem; }
+.spell-input { width: 100%; padding: 1rem 1.2rem; background: rgba(255,255,255,0.06); border: 2px solid rgba(240,192,64,0.3); border-radius: 10px; color: #e8e0d0; font-size: 1.1rem; font-family: Georgia, serif; outline: none; text-align: center; transition: border-color 0.2s; letter-spacing: 1px; }
+.spell-input:focus { border-color: rgba(240,192,64,0.7); }
+.spell-input.correct { border-color: #4ade80; background: rgba(74,222,128,0.08); }
+.spell-input.wrong { border-color: #ff6b6b; background: rgba(255,107,107,0.08); animation: shake 0.3s ease; }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+.skip-btn { background: transparent; border: 1px solid rgba(255,255,255,0.15); color: #7a6e60; padding: 0.5rem 1.5rem; border-radius: 20px; cursor: pointer; font-family: Georgia, serif; font-size: 0.85rem; transition: all 0.2s; }
+.skip-btn:hover { border-color: rgba(255,107,107,0.4); color: #ff8080; }
+
+.feedback { height: 2rem; display: flex; align-items: center; justify-content: center; margin-top: 0.75rem; font-size: 0.9rem; transition: opacity 0.3s; }
+.feedback.correct-msg { color: #4ade80; }
+.feedback.wrong-msg { color: #ff8080; }
+
+/* GAME OVER */
+.game-over-title { font-size: 2.5rem; color: #f0c040; margin-bottom: 0.5rem; }
+.final-score { font-size: 4rem; color: #f0c040; font-weight: bold; margin: 1rem 0; }
+.final-label { color: #7a6e60; font-size: 0.9rem; margin-bottom: 0.5rem; }
+.stats-row { display: flex; justify-content: center; gap: 2rem; margin: 1.5rem 0; }
+.stat { text-align: center; }
+.stat .num { font-size: 1.8rem; color: #e8e0d0; }
+.stat .lbl { font-size: 0.75rem; color: #7a6e60; text-transform: uppercase; letter-spacing: 1px; }
+.rank { font-size: 1rem; color: #7a6e60; margin-bottom: 2rem; line-height: 1.6; }
+.rank strong { color: #f0c040; }
+.play-again-btn { background: #f0c040; color: #07071a; border: none; padding: 0.9rem 2.5rem; border-radius: 25px; font-size: 1rem; font-family: Georgia, serif; cursor: pointer; font-weight: bold; transition: transform 0.15s; }
+.play-again-btn:hover { transform: scale(1.04); }
+.back-btn { background: transparent; border: 1px solid rgba(240,192,64,0.3); color: #f0c040; padding: 0.7rem 1.5rem; border-radius: 25px; font-family: Georgia, serif; cursor: pointer; margin-left: 1rem; transition: all 0.2s; }
+.back-btn:hover { background: rgba(240,192,64,0.1); }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+
+<div class="game-wrap">
+
+  <!-- START SCREEN -->
+  <div class="screen active" id="startScreen">
+    <div class="game-title">⚡ Spell Duel</div>
+    <p class="game-subtitle">A spell effect will appear. Type the correct spell name before time runs out!<br>Streak bonuses await the truly gifted witch or wizard.</p>
+    <div class="difficulty-btns">
+      <button class="diff-btn selected" onclick="setDiff('easy', this)">🌿 Easy</button>
+      <button class="diff-btn" onclick="setDiff('medium', this)">⚡ Medium</button>
+      <button class="diff-btn" onclick="setDiff('hard', this)">🔥 Hard</button>
+    </div>
+    <button class="start-btn" onclick="startGame()">🪄 Begin Duel!</button>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div class="screen" id="gameScreen">
+    <div class="hud">
+      <div class="score-box"><label>Score</label><span id="scoreDisplay">0</span></div>
+      <div class="timer-wrap">
+        <svg class="timer-svg" width="80" height="80" viewBox="0 0 80 80">
+          <circle class="timer-bg" cx="40" cy="40" r="35"/>
+          <circle class="timer-fill" id="timerCircle" cx="40" cy="40" r="35" stroke-dasharray="220" stroke-dashoffset="0"/>
+        </svg>
+        <div class="timer-text" id="timerText">10</div>
+      </div>
+      <div class="streak-box"><label>🔥 Streak</label><span id="streakDisplay">0</span></div>
+    </div>
+
+    <div class="round-badge" id="roundBadge">Round 1 of 10</div>
+
+    <div class="spell-effect-card">
+      <div class="effect-label">What spell does this?</div>
+      <div class="effect-text" id="effectText"></div>
+      <div class="hint-text" id="hintText"></div>
+    </div>
+
+    <div class="input-wrap">
+      <input type="text" class="spell-input" id="spellInput" placeholder="Type the spell..." autocomplete="off" spellcheck="false" oninput="checkAnswer(this.value)">
+    </div>
+    <button class="skip-btn" onclick="skipSpell()">Skip →</button>
+    <div class="feedback" id="feedback"></div>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div class="screen" id="gameOverScreen">
+    <div class="game-over-title" id="overTitle">⚡ Duel Complete!</div>
+    <div class="final-label">Final Score</div>
+    <div class="final-score" id="finalScore">0</div>
+    <div class="stats-row">
+      <div class="stat"><div class="num" id="statCorrect">0</div><div class="lbl">Correct</div></div>
+      <div class="stat"><div class="num" id="statStreak">0</div><div class="lbl">Best Streak</div></div>
+      <div class="stat"><div class="num" id="statSkipped">0</div><div class="lbl">Skipped</div></div>
+    </div>
+    <div class="rank" id="rankText"></div>
+    <button class="play-again-btn" onclick="startGame()">↺ Duel Again</button>
+    <button class="back-btn" onclick="showStart()">← Menu</button>
+  </div>
+
+</div>
+
+<script>
+const spells = [
+  { name: "Expelliarmus", effect: "Disarms your opponent, sending their wand flying", hint: "Starts with 'E'" },
+  { name: "Lumos", effect: "Creates a beam of light from your wand tip", hint: "Latin for light" },
+  { name: "Nox", effect: "Extinguishes the light from your wand", hint: "Opposite of Lumos" },
+  { name: "Wingardium Leviosa", effect: "Levitates and moves objects through the air", hint: "Two words, starts with 'W'" },
+  { name: "Alohomora", effect: "Unlocks doors and sealed objects", hint: "Starts with 'A'" },
+  { name: "Accio", effect: "Summons an object directly to you", hint: "Short, starts with 'A'" },
+  { name: "Expecto Patronum", effect: "Conjures a silver guardian to repel Dementors", hint: "Harry's signature spell" },
+  { name: "Stupefy", effect: "Stuns the target, knocking them unconscious", hint: "Starts with 'S'" },
+  { name: "Avada Kedavra", effect: "The killing curse — causes instant death", hint: "One of the Unforgivables" },
+  { name: "Crucio", effect: "Inflicts unbearable pain on the target", hint: "An Unforgivable curse" },
+  { name: "Imperio", effect: "Places the victim completely under your control", hint: "An Unforgivable curse" },
+  { name: "Finite Incantatem", effect: "Ends all active spells in the area", hint: "Two words, starts with 'F'" },
+  { name: "Riddikulus", effect: "Forces a Boggart to take a humorous form", hint: "Used against Boggarts" },
+  { name: "Obliviate", effect: "Erases specific memories from someone's mind", hint: "Hermione used this on her parents" },
+  { name: "Protego", effect: "Creates a magical shield that deflects spells", hint: "A shield charm" },
+];
+
+const diffSettings = { easy: { time: 15, rounds: 8 }, medium: { time: 10, rounds: 10 }, hard: { time: 7, rounds: 12 } };
+let diff = 'easy', score = 0, streak = 0, bestStreak = 0, correct = 0, skipped = 0;
+let currentRound = 0, totalRounds = 8, timeLeft = 15, timer = null;
+let currentSpell = null, usedSpells = [], showingHint = false;
+const circumference = 2 * Math.PI * 35;
+
+function setDiff(d, btn) {
+  diff = d;
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showStart() { showScreen('startScreen'); }
+
+function startGame() {
+  score = 0; streak = 0; bestStreak = 0; correct = 0; skipped = 0;
+  currentRound = 0; usedSpells = [];
+  totalRounds = diffSettings[diff].rounds;
+  showScreen('gameScreen');
+  nextRound();
+}
+
+function nextRound() {
+  if (currentRound >= totalRounds) { endGame(); return; }
+  currentRound++;
+  showingHint = false;
+  const available = spells.filter(s => !usedSpells.includes(s.name));
+  if (!available.length) usedSpells = [];
+  currentSpell = available[Math.floor(Math.random() * available.length)];
+  usedSpells.push(currentSpell.name);
+
+  document.getElementById('roundBadge').textContent = `Round ${currentRound} of ${totalRounds}`;
+  document.getElementById('effectText').textContent = currentSpell.effect;
+  document.getElementById('hintText').textContent = '';
+  document.getElementById('spellInput').value = '';
+  document.getElementById('spellInput').className = 'spell-input';
+  document.getElementById('spellInput').focus();
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = 'feedback';
+  updateHud();
+  startTimer();
+}
+
+function startTimer() {
+  clearInterval(timer);
+  timeLeft = diffSettings[diff].time;
+  updateTimer();
+  timer = setInterval(() => {
+    timeLeft -= 0.1;
+    if (timeLeft <= 0) { timeLeft = 0; updateTimer(); timeUp(); return; }
+    if (timeLeft <= 3 && !showingHint) { showingHint = true; document.getElementById('hintText').textContent = '💡 ' + currentSpell.hint; }
+    updateTimer();
+  }, 100);
+}
+
+function updateTimer() {
+  const max = diffSettings[diff].time;
+  const pct = timeLeft / max;
+  const offset = circumference * (1 - pct);
+  const circle = document.getElementById('timerCircle');
+  circle.style.strokeDashoffset = offset;
+  circle.style.stroke = pct > 0.5 ? '#f0c040' : pct > 0.25 ? '#f97316' : '#ff4444';
+  document.getElementById('timerText').textContent = Math.ceil(timeLeft);
+}
+
+function updateHud() {
+  document.getElementById('scoreDisplay').textContent = score;
+  document.getElementById('streakDisplay').textContent = streak;
+}
+
+function checkAnswer(val) {
+  if (!currentSpell) return;
+  const input = val.trim().toLowerCase();
+  const answer = currentSpell.name.toLowerCase();
+  if (input === answer) {
+    clearInterval(timer);
+    const timeBonus = Math.floor(timeLeft * 2);
+    const streakBonus = streak >= 2 ? streak * 5 : 0;
+    const points = 10 + timeBonus + streakBonus;
+    score += points;
+    streak++;
+    if (streak > bestStreak) bestStreak = streak;
+    correct++;
+    document.getElementById('spellInput').className = 'spell-input correct';
+    const fb = document.getElementById('feedback');
+    fb.textContent = streakBonus > 0 ? `✨ +${points} (🔥 Streak bonus +${streakBonus}!)` : `✨ +${points} points!`;
+    fb.className = 'feedback correct-msg';
+    updateHud();
+    setTimeout(nextRound, 900);
+  }
+}
+
+function skipSpell() {
+  clearInterval(timer);
+  streak = 0;
+  skipped++;
+  const fb = document.getElementById('feedback');
+  fb.textContent = `The spell was: ${currentSpell.name}`;
+  fb.className = 'feedback wrong-msg';
+  updateHud();
+  setTimeout(nextRound, 1200);
+}
+
+function timeUp() {
+  clearInterval(timer);
+  streak = 0;
+  skipped++;
+  const fb = document.getElementById('feedback');
+  fb.textContent = `⏰ Time's up! The spell was: ${currentSpell.name}`;
+  fb.className = 'feedback wrong-msg';
+  document.getElementById('spellInput').className = 'spell-input wrong';
+  updateHud();
+  setTimeout(nextRound, 1400);
+}
+
+function endGame() {
+  clearInterval(timer);
+  showScreen('gameOverScreen');
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('statCorrect').textContent = correct;
+  document.getElementById('statStreak').textContent = bestStreak;
+  document.getElementById('statSkipped').textContent = skipped;
+  const pct = correct / totalRounds;
+  let rank, title;
+  if (pct === 1) { rank = "🏆 Perfect score! You are a true Hogwarts Champion!"; title = "🎉 Flawless Victory!"; }
+  else if (pct >= 0.8) { rank = `Excellent work! <strong>Professor McGonagall</strong> would be proud.`; title = "⚡ Brilliant!"; }
+  else if (pct >= 0.6) { rank = `Good effort! Keep studying and you'll master all spells.`; title = "🪄 Well Done!"; }
+  else if (pct >= 0.4) { rank = `Room for improvement. Perhaps more time in the <strong>library</strong> is needed.`; title = "📚 Keep Practising"; }
+  else { rank = `The <strong>Sorting Hat</strong> suggests revisiting your spell books...`; title = "🎩 Back to Class!"; }
+  document.getElementById('overTitle').textContent = title;
+  document.getElementById('rankText').innerHTML = rank;
+}
+
+// Stars
+const canvas = document.getElementById('stars');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+window.addEventListener('resize', () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
+const stars = Array.from({length: 160}, () => ({ x: Math.random()*window.innerWidth, y: Math.random()*window.innerHeight, r: Math.random()*1.4+0.2, o: Math.random(), s: (Math.random()-0.5)*0.012 }));
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  stars.forEach(s => { s.o += s.s; if(s.o>1||s.o<0.1) s.s*=-1; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fillStyle=`rgba(255,255,220,${s.o})`; ctx.fill(); });
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>
